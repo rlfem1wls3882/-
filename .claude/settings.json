@@ -1,0 +1,83 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 jarvis/scripts/compliance_check.py:*)",
+      "Bash(python3 jarvis/tests/test_compliance.py)",
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "mcp__mirr__social_accounts_list",
+      "mcp__mirr__post_list",
+      "mcp__mirr__post_get",
+      "mcp__mirr__analytics_posts_performance",
+      "mcp__mirr__analytics_account_insights",
+      "mcp__mirr__analytics_chat",
+      "mcp__mirr__video_list",
+      "mcp__mirr__video_get",
+      "mcp__mirr__video_get_job",
+      "mcp__mirr__video_list_styles",
+      "mcp__mirr__video_list_voices",
+      "mcp__mirr__video_list_templates",
+      "mcp__mirr__video_create_draft",
+      "mcp__mirr__video_update_review",
+      "mcp__mirr__video_replan",
+      "mcp__mirr__video_get_finalize_quote",
+      "mcp__mirr__video_get_creation_quote",
+      "mcp__mirr__carousel_list",
+      "mcp__mirr__carousel_get",
+      "mcp__mirr__carousel_get_job",
+      "mcp__mirr__carousel_list_presets",
+      "mcp__mirr__content_ideas_list",
+      "mcp__mirr__content_idea_get",
+      "mcp__mirr__blog_list",
+      "mcp__mirr__blog_get",
+      "mcp__mirr__dm_automation_list",
+      "mcp__mirr__dm_automation_stats",
+      "mcp__mirr__projects_list",
+      "mcp__mirr__persona_get",
+      "mcp__Google_Calendar__list_events",
+      "mcp__Google_Calendar__search_events",
+      "mcp__Google_Calendar__get_event",
+      "mcp__Google_Drive__search_files",
+      "mcp__Google_Drive__get_file_metadata",
+      "mcp__Google_Drive__read_file_content",
+      "mcp__Gmail__search_threads",
+      "mcp__Gmail__get_thread",
+      "mcp__Gmail__get_message",
+      "mcp__Gmail__create_draft",
+      "mcp__Notion__notion-search",
+      "mcp__Notion__notion-fetch"
+    ],
+    "ask": [
+      "mcp__mirr__video_finalize",
+      "mcp__mirr__video_render",
+      "mcp__mirr__post_create",
+      "mcp__mirr__post_update",
+      "mcp__mirr__post_schedule",
+      "mcp__mirr__post_publish_now",
+      "mcp__mirr__post_delete",
+      "mcp__mirr__carousel_generate",
+      "mcp__mirr__blog_create",
+      "mcp__mirr__dm_automation_create",
+      "mcp__mirr__dm_automation_update",
+      "mcp__Gmail__send_message",
+      "mcp__Gmail__reply",
+      "mcp__Google_Drive__share_file",
+      "mcp__Google_Calendar__create_event",
+      "mcp__Google_Calendar__delete_event"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__mirr__post_create|mcp__mirr__post_update|mcp__mirr__post_schedule|mcp__mirr__post_publish_now",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/jarvis/scripts/compliance_check.py\" --hook"
+          }
+        ]
+      }
+    ]
+  }
+}
