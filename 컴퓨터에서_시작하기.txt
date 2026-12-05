@@ -1,20 +1,23 @@
-힐링터치 자비스 — 컴퓨터에서 시작하기
+힐링터치 자비스 — 컴퓨터에서 시작하기 (자세한 설명: docs/자비스_가이드.md 8번)
 
-1. 이 압축 파일을 원하는 곳(예: 바탕화면)에 풀어 주세요. 폴더 이름은 "힐링터치_자비스"로 바꿔도 됩니다.
+[한 번만 설치]
+1. Claude Code 설치 → https://claude.com/claude-code  (설치 후 claude 실행, claude.ai 계정으로 로그인)
+2. 파이썬 설치 (윈도우만) → https://www.python.org  ("Add python.exe to PATH" 꼭 체크)
+3. 이 폴더를 바탕화면에 둡니다.
+4. 자동 실행 켜기
+   - 윈도우: jarvis\startup\install-windows.bat 더블클릭
+   - 맥:     jarvis/startup/install-mac.command 더블클릭 (처음엔 오른쪽 클릭 → 열기)
+5. 시험: jarvis\startup\start-jarvis-windows.bat (맥: start-jarvis-mac.command) 더블클릭
+   - 처음 묻는 질문에는 "Yes, and don't ask again" 선택
 
-2. 그냥 읽어 보기
-   - docs/자비스_가이드.md  : 설명서
-   - jarvis/reports/        : 예약 게시물 안전 검사 결과
-   - CLAUDE.md              : 자비스 규칙(두뇌)
+[그다음부터]
+컴퓨터를 켜고 로그인 → 45초 뒤 자비스 창이 열리고 아침 보고
+(날씨 · 오늘 일정 · 인스타/유튜브/스레드 성과 · 블로그 최근 글 · 고칠 예약 게시물 · 오늘 추천)
+보고 뒤 그 창에서 계속 말로 시키면 됩니다. 예) "12월 7일 게시물 고쳐줘"
 
-3. Claude Code로 자비스 실행하기 (선택)
-   ① Claude Code 설치 (https://claude.com/claude-code 안내를 따름)
-   ② 터미널(맥: 터미널 / 윈도우: PowerShell)을 열고 풀어 둔 폴더로 이동
-        cd 바탕화면/힐링터치_자비스
-   ③ claude  입력 후 엔터
-   ④ 명령어 사용:  /jarvis  /check  /reels M5  /series-next  /blog 거북목  /weekly  /inbox
-   - 미르·구글 캘린더·지메일 연결 상태는 Claude Code 안에서 /mcp 로 확인합니다.
-   - 안전 검사관만 따로 써 보기 (파이썬 필요):
-        python3 jarvis/scripts/compliance_check.py "검사할 문장"
+[아이폰 일정 연결]
+아이폰 설정 → 캘린더 → 캘린더 계정 → 계정 추가 → Google 로그인 → 캘린더 켜기
+아이폰 설정 → 캘린더 → 기본 캘린더 → Gmail 캘린더 선택
 
-4. 핸드폰·Claude 앱에서는 이 파일 없이도 "자비스, ~해줘"라고 말하면 됩니다.
+[명령어]  /jarvis  /check  /reels M5  /series-next  /blog 거북목  /weekly  /inbox
+[끄기]    윈도우: jarvis\startup\uninstall-windows.bat 더블클릭
