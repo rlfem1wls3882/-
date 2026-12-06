@@ -1,7 +1,10 @@
 힐링터치 자비스 — 컴퓨터에서 시작하기 (자세한 설명: docs/자비스_가이드.md 8번)
 
 [한 번만 설치]
-1. Claude Code 설치 → https://claude.com/claude-code  (설치 후 claude 실행, claude.ai 계정으로 로그인)
+1. Claude Code 설치
+   - 윈도우: jarvis\startup\setup-claude-windows.bat 더블클릭 (버전 숫자가 보이면 성공)
+   - 맥: 터미널에서  curl -fsSL https://claude.ai/install.sh | bash
+   - 새 창에서 claude 실행 → claude.ai 계정으로 로그인
 2. 파이썬 설치 (윈도우만) → https://www.python.org  ("Add python.exe to PATH" 꼭 체크)
 3. 이 폴더를 바탕화면에 둡니다.
 4. 자동 실행 켜기

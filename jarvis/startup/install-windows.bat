@@ -4,9 +4,13 @@ set "TARGET=%~dp0start-jarvis-windows.bat"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 where claude >nul 2>nul
 if errorlevel 1 (
-  echo [!] Claude Code is not installed yet. Install it first: https://claude.com/claude-code
-  pause
-  exit /b 1
+  if not exist "%USERPROFILE%\.local\bin\claude.exe" (
+    echo [!] Claude Code is not installed yet.
+    echo     Open PowerShell and run:  irm https://claude.ai/install.ps1 ^| iex
+    pause
+    exit /b 1
+  )
+  echo  Claude Code found in %USERPROFILE%\.local\bin
 )
 > "%STARTUP%\JARVIS.bat" echo @call "%TARGET%"
 echo.
