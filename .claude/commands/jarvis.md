@@ -10,7 +10,8 @@ description: 자비스 아침 보고 — 날씨 + 오늘 일정 + 인스타·유
 `python3 jarvis/scripts/morning_data.py --json` 실행. (윈도우에서 python3가 없으면 `python`)
 
 ## 2. 일정 (아이폰 캘린더 = 구글 캘린더로 동기화된 것)
-Google Calendar `list_calendars`로 캘린더 목록을 보고, 각 캘린더에서 `list_events`(오늘 00:00 ~ 내일 23:59, orderBy startTime).
+Google Calendar `list_calendars`로 캘린더 목록을 보고, 각 캘린더에서 `list_events`(오늘 00:00 ~ 내일 23:59, orderBy startTime, **timeZone: Asia/Seoul**).
+캘린더 시간대가 UTC로 되어 있으면 보고 끝에 "구글 캘린더 설정 → 시간대 → 서울로 변경" 안내를 한 줄 넣는다.
 아이폰에서 만든 일정은 아이폰 설정에서 구글 계정 캘린더로 동기화돼 있어야 보인다(docs/자비스_가이드.md 8번).
 
 ## 3. SNS 성과 (미르 연결 계정)
