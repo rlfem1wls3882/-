@@ -68,6 +68,28 @@ def test_auth_kind_and_mask():
     assert "@" not in m and "5678" not in m and "sk-ant" not in m
 
 
+def test_probe_lenient_and_permission():
+    p = d.parse_probe("CALENDAR_ERROR: permission not granted for list_calendars\nTOOL: `mcp__claude_ai_Google_Calendar__list_calendars`")
+    assert p["status"] == "error" and p["permission"] and p["tool"] == "mcp__claude_ai_Google_Calendar__list_calendars"
+    q = d.parse_probe("warning: this workspace has not been trusted\nCALENDAR_ERROR network timeout\nI used mcp__claude_ai_GCal_2__list_calendars")
+    assert q["untrusted"] and not q["permission"] and q["tool"] == "mcp__claude_ai_GCal_2__list_calendars"
+
+
+def test_trust_project():
+    cj = {"projects": {"C:/Users/a/Desktop/AI 클로드 자비스 폴더/힐링터치_자비스": {"hasTrustDialogAccepted": False, "x": 1}}}
+    assert d.trust_project(cj, r"C:\Users\a\Desktop\AI 클로드 자비스 폴더\힐링터치_자비스")
+    proj = cj["projects"]["C:/Users/a/Desktop/AI 클로드 자비스 폴더/힐링터치_자비스"]
+    assert proj == {"hasTrustDialogAccepted": True, "x": 1} and len(cj["projects"]) == 1
+    assert not d.trust_project(cj, r"C:\Users\a\Desktop\AI 클로드 자비스 폴더\힐링터치_자비스")  # 이미 됨
+    empty = {}
+    assert d.trust_project(empty, r"C:\new\folder") and empty["projects"]["C:/new/folder"]["hasTrustDialogAccepted"]
+
+
+def test_startup_target():
+    assert d.startup_target('@chcp 65001 >nul\r\n@call "C:\\x\\start-jarvis-windows.bat"\r\n') == "C:\\x\\start-jarvis-windows.bat"
+    assert d.startup_target("") is None
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

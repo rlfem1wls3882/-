@@ -12,7 +12,9 @@ if errorlevel 1 (
   )
   echo  Claude Code found in %USERPROFILE%\.local\bin
 )
-> "%STARTUP%\JARVIS.bat" echo @call "%TARGET%"
+rem chcp first so a Korean folder name is read correctly at login
+> "%STARTUP%\JARVIS.bat" echo @chcp 65001 ^>nul
+>> "%STARTUP%\JARVIS.bat" echo @call "%TARGET%"
 echo.
 echo  OK! JARVIS will start automatically every time you log in to Windows.
 echo  (registered: %STARTUP%\JARVIS.bat)

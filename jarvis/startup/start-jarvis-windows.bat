@@ -17,4 +17,6 @@ cd /d "%~dp0..\.."
 rem Find claude even if it is not on PATH yet
 set "CLAUDE=claude"
 where claude >nul 2>nul || set "CLAUDE=%USERPROFILE%\.local\bin\claude.exe"
-"%CLAUDE%" "/jarvis"
+rem Calendar read tools are allowed here too, so the report works even before the folder is trusted
+set "CAL=mcp__claude_ai_Google_Calendar__list_calendars,mcp__claude_ai_Google_Calendar__list_events,mcp__claude_ai_Google_Calendar__search_events,mcp__claude_ai_Google_Calendar__get_event"
+"%CLAUDE%" "/jarvis" --allowedTools "%CAL%"

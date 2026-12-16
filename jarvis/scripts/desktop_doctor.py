@@ -154,23 +154,67 @@ def parse_mcp_list(text):
     return "absent", ""
 
 
+TOOL_RE = re.compile(r"mcp__[A-Za-z0-9_\-]+__list_calendars")
+PERM_WORDS = ("permission", "not granted", "approval", "denied", "not allowed", "trust", "권한", "승인")
+
+
 def parse_probe(text):
-    """claude -p 시험 결과 → {'status': ok|error|missing|unknown, 'detail', 'tool', 'servers'}"""
-    out = {"status": "unknown", "detail": "", "tool": "", "servers": ""}
+    """claude -p 시험 결과 → {'status': ok|error|missing|unknown, 'detail', 'tool', 'servers', 'untrusted', 'permission'}"""
+    out = {"status": "unknown", "detail": "", "tool": "", "servers": "", "untrusted": False, "permission": False}
     for raw in text.splitlines():
-        line = raw.strip().strip("`*")
+        line = raw.strip().strip("`*").strip()
         if line.startswith("CALENDAR_OK"):
-            out["status"], out["detail"] = "ok", line[len("CALENDAR_OK"):].strip()
+            out["status"], out["detail"] = "ok", line[len("CALENDAR_OK"):].strip(" :")
         elif line.startswith("CALENDAR_ERROR"):
-            out["status"], out["detail"] = "error", line[len("CALENDAR_ERROR"):].strip()
+            out["status"], out["detail"] = "error", line[len("CALENDAR_ERROR"):].strip(" :")
         elif line.startswith("CALENDAR_MISSING"):
             out["status"] = "missing"
-        elif line.startswith("TOOL "):
-            t = line[5:].strip()
-            out["tool"] = "" if t.lower() == "none" else t
+        elif line.startswith("TOOL"):
+            t = line[4:].strip(" :`")
+            out["tool"] = "" if t.lower() in ("none", "") else t
         elif line.startswith("SERVERS"):
-            out["servers"] = line[len("SERVERS"):].strip()
+            out["servers"] = line[len("SERVERS"):].strip(" :")
+    if not out["tool"]:
+        m = TOOL_RE.search(text)
+        out["tool"] = m.group(0) if m else ""
+    low = text.lower()
+    out["untrusted"] = "not been trusted" in low or "untrusted" in low
+    out["permission"] = out["status"] == "error" and any(w in out["detail"].lower() for w in PERM_WORDS)
     return out
+
+
+def norm_path(p):
+    return str(p).replace("\\", "/").rstrip("/").lower()
+
+
+def trust_project(cj, root):
+    """~/.claude.json에서 이 폴더를 '믿을 수 있는 폴더'로 표시(hasTrustDialogAccepted). 바꿨으면 True."""
+    if not isinstance(cj, dict):
+        return False
+    projects = cj.setdefault("projects", {})
+    if not isinstance(projects, dict):
+        return False
+    target, changed, found = norm_path(root), False, False
+    for key, proj in projects.items():
+        if norm_path(key) == target and isinstance(proj, dict):
+            found = True
+            if proj.get("hasTrustDialogAccepted") is not True:
+                proj["hasTrustDialogAccepted"] = True
+                changed = True
+    if not found:
+        for key in dict.fromkeys((str(root).replace("\\", "/"), str(root))):
+            projects[key] = {"hasTrustDialogAccepted": True}
+        changed = True
+    return changed
+
+
+def startup_target(bat_text):
+    """시작프로그램 JARVIS.bat 안의 @call "경로" → 경로"""
+    m = re.search(r'call\s+"([^"]+)"', bat_text or "", re.I)
+    return m.group(1) if m else None
+
+
+DEFAULT_CAL_PREFIX = "mcp__claude_ai_Google_Calendar__"
 
 
 def allow_rules_for(tool):
@@ -386,11 +430,41 @@ def main():
     obj = load_json(cj) if cj.exists() else None
     if obj is not None:
         fixed = fix_claude_json(obj)
+        if trust_project(obj, ROOT):
+            fixed.append("이 자비스 폴더를 '믿을 수 있는 폴더'로 등록 (안 하면 허용 목록이 안 쓰여요)")
         if fixed:
             save_json(cj, obj)
             changed = True
             for f in fixed:
                 log(f"✅ .claude.json: {f}")
+    # 폴더 신뢰와 상관없이 쓰이는 사용자 설정에 '캘린더 읽기'만 허용 (만들기·지우기는 계속 물어봄)
+    us = home / ".claude" / "settings.json"
+    uobj = load_json(us) if us.exists() else {}
+    if uobj is not None and add_allow_rules(uobj, allow_rules_for(DEFAULT_CAL_PREFIX + "list_calendars")):
+        us.parent.mkdir(parents=True, exist_ok=True)
+        if us.exists():
+            save_json(us, uobj)
+        else:
+            us.write_text(json.dumps(uobj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        changed = True
+        log("✅ 사용자 설정: 구글 캘린더 '읽기' 4개 허용 (만들기·지우기는 계속 물어봐요)")
+    if IS_WIN and os.environ.get("APPDATA"):
+        sb = pathlib.Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "JARVIS.bat"
+        mine = ROOT / "jarvis" / "startup" / "start-jarvis-windows.bat"
+        try:
+            cur = startup_target(sb.read_text(encoding="utf-8", errors="replace")) if sb.exists() else None
+        except OSError:
+            cur = None
+        if cur is None or norm_path(cur) != norm_path(mine):
+            if cur:
+                log(f"⚠️ 아침 자동 실행이 다른 폴더를 켜고 있었어요: {cur}")
+            sb.parent.mkdir(parents=True, exist_ok=True)
+            # 한글 폴더 이름이 깨지지 않게 UTF-8 + chcp 65001 (윈도우 cmd는 다음 줄부터 새 코드페이지로 읽는다)
+            sb.write_bytes(f'@chcp 65001 >nul\r\n@call "{mine}"\r\n'.encode("utf-8"))
+            changed = True
+            log("✅ 아침 자동 실행을 이 폴더로 다시 등록")
+        else:
+            log("✅ 아침 자동 실행이 이 폴더를 켜요")
     for mp in (pathlib.Path(r"C:\Program Files\ClaudeCode\managed-settings.json"),
                pathlib.Path("/Library/Application Support/ClaudeCode/managed-settings.json")):
         m = load_json(mp) if mp.exists() else None
@@ -414,33 +488,62 @@ def main():
     # 4) 실제 시험
     log("\n[4] 실제 시험 — 캘린더 목록 한 번 읽기 (1~3분)")
     env = dict(os.environ, CLAUDE_CODE_MCP_STARTUP_WAIT_MS="60000")
-    code, out = run([claude, "-p", PROBE_PROMPT], 420, env=env)
-    probe = parse_probe(out)
-    if probe["status"] == "unknown":
-        log("ℹ️ 시험 응답을 못 읽었어요: " + " ".join(out.split())[:300])
+
+    def probe_once(extra=None, label=""):
+        cmd = [claude, "-p", PROBE_PROMPT]
+        if extra:
+            cmd += ["--allowedTools", ",".join(extra)]
+        code, out = run(cmd, 420, env=env)
+        pr = parse_probe(out)
+        if pr["status"] == "unknown":
+            log(f"ℹ️ {label}시험 응답을 못 읽었어요: " + " ".join(out.split())[:300])
+        elif pr["status"] == "error":
+            log(f"   {label}결과: 실패 — {pr['detail']}")
+        else:
+            log(f"   {label}결과: {pr['status']}")
+        if pr["untrusted"]:
+            log("   ⚠️ '이 폴더를 아직 믿을 수 있는 폴더로 등록 안 함' 경고가 나왔어요")
+        return pr
+
+    probe = probe_once(label="1차 ")
     if probe["servers"]:
         log(f"보이는 커넥터: {probe['servers']}")
     if probe["tool"]:
         log(f"캘린더 도구 이름: {probe['tool']}")
-
-    if probe["status"] == "error" and probe["tool"]:
-        rules = allow_rules_for(probe["tool"])
-        sp = ROOT / ".claude" / "settings.json"
-        sobj = load_json(sp)
-        if rules and sobj is not None:
-            new = add_allow_rules(sobj, rules)
-            if new:
-                save_json(sp, sobj)
-                log(f"✅ 이 컴퓨터의 캘린더 도구 이름({probe['tool'].rsplit('__', 1)[0]})을 읽기 허용 목록에 추가")
-                code, out = run([claude, "-p", PROBE_PROMPT], 420, env=env)
-                probe = parse_probe(out)
+    rules = allow_rules_for(probe["tool"]) or allow_rules_for(DEFAULT_CAL_PREFIX + "list_calendars")
+    org_ask = False
+    if probe["status"] == "error" and (probe["permission"] or probe["untrusted"]):
+        new_names = []
+        for sp in (us, ROOT / ".claude" / "settings.json"):
+            sobj = load_json(sp) if sp.exists() else None
+            if sobj is not None:
+                added = add_allow_rules(sobj, rules)
+                if added:
+                    save_json(sp, sobj)
+                    new_names += added
+        if new_names:
+            log(f"✅ 이 컴퓨터의 캘린더 도구 이름({rules[0].rsplit('__', 1)[0]})을 읽기 허용 목록에 추가")
+        probe = probe_once(label="2차 ")
+        if probe["status"] == "error" and probe["permission"]:
+            third = probe_once(extra=rules, label="3차(허용 옵션 직접 지정) ")
+            if third["status"] == "ok":
+                probe = third
+                log("   → 실행할 때 허용 옵션을 붙이면 돼요. 아침 자동 실행 파일에는 이미 붙어 있어요.")
+            elif third["status"] == "error" and third["permission"]:
+                org_ask = True
 
     log("\n=== 결과 ===")
     if probe["status"] == "ok":
-        log(f"✅ 구글 캘린더 연결 정상 (캘린더 {probe['detail']}개 확인). 내일 아침 보고부터 오늘 일정이 나와요.")
+        log(f"✅ 구글 캘린더 연결 정상 (캘린더 {probe['detail']}개 확인). 다음 아침 보고부터 오늘 일정이 나와요.")
         result = 0
     else:
-        if probe["status"] == "error":
+        if org_ask:
+            log("❌ 허용 목록·폴더 신뢰·허용 옵션을 다 넣어도 막혀요 → claude.ai 쪽에서 이 도구를 '매번 승인 필요'로 정해 둔 경우로 보여요")
+            log("   (이 설정은 컴퓨터의 허용 목록보다 우선이라 컴퓨터에서는 못 풀어요)")
+            steps.append("claude 실행 → /mcp → 'claude.ai Google Calendar' 선택 → list_calendars·list_events 옆 설정 확인")
+            steps.append("claude.ai 웹 → 설정 → 커넥터 → Google Calendar에서 도구별 권한이 '승인 필요'면 읽기 도구(list_calendars, list_events, search_events, get_event)를 '항상 허용'으로. 팀 계정이면 관리자 설정 → 커넥터")
+            steps.append("바꾸기 전까지는 아침 보고 때 '허용할까요?'가 뜨면 Enter(Yes)를 눌러 주세요")
+        elif probe["status"] == "error":
             log(f"❌ 캘린더 도구는 있는데 읽기가 실패했어요: {probe['detail']}")
             steps.append("claude.ai 웹 → 설정 → 커넥터 → Google Calendar '연결 해제' 후 다시 '연결' → 이 파일 다시 실행")
         elif probe["status"] == "missing":
@@ -455,8 +558,8 @@ def main():
             log("❌ 시험이 끝나지 않았어요 (인터넷 또는 로그인 문제)")
             steps.append("인터넷 연결 확인 후 이 파일 다시 실행. 그래도 같으면 claude 실행 → /login")
         log("\n👉 해야 할 일")
-        for i, s in enumerate(dict.fromkeys(steps), 1):
-            log(f"{i}. {s}")
+        for i, st_ in enumerate(dict.fromkeys(steps), 1):
+            log(f"{i}. {st_}")
         if changed:
             log("(고친 설정이 있어요. 위 일을 한 뒤 이 파일을 한 번 더 실행해 주세요.)")
         result = 1
