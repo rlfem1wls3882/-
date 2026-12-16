@@ -49,6 +49,7 @@
 ## 5. 파일 지도
 - `jarvis/scripts/compliance_check.py` — 안전 검사관 (훅으로도 동작)
 - `jarvis/tests/` — 검사관 테스트 (`python3 jarvis/tests/test_compliance.py`)
+- `jarvis/scripts/desktop_doctor.py` — 데스크탑 "캘린더 연결 안 됨" 점검·수리 (윈도우: `jarvis/startup/fix-calendar-windows.bat`)
 - `jarvis/series/` — 시리즈 진행표
 - `jarvis/reports/` — 브리핑·검사 결과 저장
 - `docs/자비스_가이드.md` — 사람용 설명서

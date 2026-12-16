@@ -10,6 +10,11 @@ description: 자비스 아침 보고 — 날씨 + 오늘 일정 + 인스타·유
 `python3 jarvis/scripts/morning_data.py --json` 실행. (윈도우에서 python3가 없으면 `python`)
 
 ## 2. 오늘 일정 (구글 캘린더 연결됨 — 반드시 확인하고 안내)
+**캘린더 도구 찾기:** 이름에 `Google_Calendar`가 들어간 도구를 쓴다. 데스크탑은 `mcp__claude_ai_Google_Calendar__…`, 클라우드는 `mcp__Google_Calendar__…`.
+바로 안 보이면 **ToolSearch로 "Google Calendar list_events"를 찾는다**(커넥터가 아직 연결 중이면 ToolSearch가 기다려 준다). 한 번 더 찾아도 없을 때만 "연결 안 됨"으로 판단한다.
+- 그때는 "확인 못 함(구글 캘린더 도구 없음) → `jarvis\startup\fix-calendar-windows.bat` 더블클릭하면 원인을 찾아 고쳐요"라고 쓴다. 미르 도구도 안 보이면 "커넥터 전체가 안 불러와짐 → /login에서 claude.ai 구독 계정으로 로그인"을 덧붙인다.
+- 도구는 있는데 호출이 실패하면 "연결 안 됨"이라고 뭉뚱그리지 말고 오류 문구를 짧게 그대로 적는다(예: 권한 거부, 인증 필요, 시간 초과).
+
 Google Calendar `list_calendars`로 캘린더 목록을 보고, 아래 캘린더마다 `list_events`(오늘 00:00 ~ 내일 23:59, orderBy startTime, **timeZone: Asia/Seoul**).
 - 기본 Gmail 캘린더, **개인·업무 일정 (예약문자 없음)**, **대한민국의 휴일** → 시간 + 제목 그대로
 - **힐링터치 예약안내** (회원 예약: 제목=회원 이름, 메모=전화번호) → 시간별 인원만. 이름은 성+OO(예: 14:00 김OO 외 4명), **전화번호는 화면·파일 어디에도 쓰지 않는다**

@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+jarvis/reports/desktop-check.txt
+*.bak-jarvis-*

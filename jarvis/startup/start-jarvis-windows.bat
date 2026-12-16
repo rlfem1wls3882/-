@@ -1,9 +1,18 @@
 @echo off
 chcp 65001 >nul
 title JARVIS - HealingTouch
-rem Wait for Wi-Fi and login after boot
-echo JARVIS: waiting 45 seconds for the network...
-timeout /t 45 /nobreak >nul
+rem Wait for login to settle, then wait until claude.ai answers (max about 2 minutes)
+echo JARVIS: waiting for the network...
+timeout /t 20 /nobreak >nul
+set /a TRIES=0
+:waitnet
+curl -s -o nul -m 5 https://claude.ai >nul 2>nul
+if not errorlevel 1 goto netok
+set /a TRIES+=1
+if %TRIES% GEQ 20 goto netok
+timeout /t 5 /nobreak >nul
+goto waitnet
+:netok
 cd /d "%~dp0..\.."
 rem Find claude even if it is not on PATH yet
 set "CLAUDE=claude"
