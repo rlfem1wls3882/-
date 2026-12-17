@@ -178,6 +178,8 @@ def parse_probe(text):
         m = TOOL_RE.search(text)
         out["tool"] = m.group(0) if m else ""
     low = text.lower()
+    if out["status"] in ("unknown", "error") and auth_failed(text):
+        out["status"] = "auth_expired"
     out["untrusted"] = "not been trusted" in low or "untrusted" in low
     out["permission"] = out["status"] == "error" and any(w in out["detail"].lower() for w in PERM_WORDS)
     return out
@@ -232,8 +234,20 @@ def add_allow_rules(settings_obj, rules):
     return new
 
 
+AUTH_FAIL_WORDS = ("failed to authenticate", "session expired", "could not be refreshed", "token has expired",
+                   "please run /login", "invalid api key", "oauth token", "authentication_error")
+
+
+def auth_failed(text):
+    """로그인 만료·인증 실패 문구가 있으면 True (예: 'OAuth session expired and could not be refreshed')."""
+    low = (text or "").lower()
+    return any(w in low for w in AUTH_FAIL_WORDS)
+
+
 def auth_kind(text):
-    """claude auth status 결과 → 'subscription' | 'api' | 'logged_out' | 'unknown'"""
+    """claude auth status 결과 → 'subscription' | 'api' | 'logged_out' | 'expired' | 'unknown'"""
+    if auth_failed(text):
+        return "expired"
     try:
         data = json.loads(text)
     except (ValueError, TypeError):
@@ -294,6 +308,17 @@ def run(cmd, timeout, env=None):
         return -1, "시간 초과"
     except OSError as e:
         return -2, str(e)
+
+
+def login(claude):
+    """클로드 로그인 화면을 이 창에서 연다(브라우저 로그인). 'auth login'이 없는 옛 버전이면 대화 화면에서 /login."""
+    try:
+        rc = subprocess.call([claude, "auth", "login"], cwd=str(ROOT))
+        if rc != 0:
+            rc = subprocess.call([claude, "/login"], cwd=str(ROOT))
+        return rc
+    except OSError:
+        return -1
 
 
 def ask(question, auto_yes):
@@ -384,9 +409,10 @@ def main():
     # 1) 로그인 방식
     log("\n[1] 로그인 방식")
     code, out = run([claude, "auth", "status"], 60)
-    kind = auth_kind(out) if code == 0 else "unknown"
+    kind = auth_kind(out) if (code == 0 or auth_failed(out)) else "unknown"
     log({"subscription": "✅ claude.ai 구독 계정으로 로그인됨", "api": "❌ API 키(Console) 로그인 — 이 방식은 커넥터를 안 불러와요",
-         "logged_out": "❌ 로그인 안 됨", "unknown": "ℹ️ 자동 확인 못 함 (아래 시험 결과로 판단)"}[kind])
+         "logged_out": "❌ 로그인 안 됨", "expired": "❌ 클로드 로그인 기간이 끝났어요 (다시 로그인 필요)",
+         "unknown": "ℹ️ 자동 확인 못 함 (아래 시험 결과로 판단)"}[kind])
 
     scopes = {"현재 창": dict(os.environ)}
     scopes.update(windows_env_scopes() if IS_WIN else {})
@@ -497,6 +523,8 @@ def main():
         pr = parse_probe(out)
         if pr["status"] == "unknown":
             log(f"ℹ️ {label}시험 응답을 못 읽었어요: " + " ".join(out.split())[:300])
+        elif pr["status"] == "auth_expired":
+            log(f"   {label}결과: ❌ 로그인 만료 — 클로드에 다시 로그인해야 커넥터(구글 캘린더·미르)를 불러와요")
         elif pr["status"] == "error":
             log(f"   {label}결과: 실패 — {pr['detail']}")
         else:
@@ -506,6 +534,14 @@ def main():
         return pr
 
     probe = probe_once(label="1차 ")
+    if probe["status"] == "auth_expired" or kind in ("expired", "logged_out", "api"):
+        log("\n🔑 클로드 다시 로그인")
+        log("   로그인 창을 열어요. 브라우저가 뜨면 구글 캘린더를 연결해 둔 그 claude.ai 계정으로 로그인하세요.")
+        log("   (클로드 대화 화면이 열리면 /login 입력 → 1번 'Claude account with subscription' → 로그인 끝나면 /exit)")
+        if ask("   지금 로그인할까요?", auto_yes=False):
+            rc = login(claude)
+            log("   로그인 창을 닫았어요. 다시 시험할게요." if rc == 0 else "   로그인 명령이 끝났어요. 다시 시험할게요.")
+            probe = probe_once(label="로그인 후 ")
     if probe["servers"]:
         log(f"보이는 커넥터: {probe['servers']}")
     if probe["tool"]:
@@ -537,7 +573,11 @@ def main():
         log(f"✅ 구글 캘린더 연결 정상 (캘린더 {probe['detail']}개 확인). 다음 아침 보고부터 오늘 일정이 나와요.")
         result = 0
     else:
-        if org_ask:
+        if probe["status"] == "auth_expired":
+            log("❌ 클로드 로그인 기간이 끝나서(OAuth session expired) 구글 캘린더를 포함한 claude.ai 커넥터를 못 불러와요")
+            steps.append("PowerShell에서 claude 입력 → /login → 1번 'Claude account with subscription' → 브라우저에서 claude.ai 계정 로그인 → /exit")
+            steps.append("그다음 이 파일(fix-calendar-windows.bat)을 한 번 더 더블클릭")
+        elif org_ask:
             log("❌ 허용 목록·폴더 신뢰·허용 옵션을 다 넣어도 막혀요 → claude.ai 쪽에서 이 도구를 '매번 승인 필요'로 정해 둔 경우로 보여요")
             log("   (이 설정은 컴퓨터의 허용 목록보다 우선이라 컴퓨터에서는 못 풀어요)")
             steps.append("claude 실행 → /mcp → 'claude.ai Google Calendar' 선택 → list_calendars·list_events 옆 설정 확인")

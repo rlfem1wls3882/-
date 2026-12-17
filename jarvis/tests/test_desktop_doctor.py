@@ -90,6 +90,14 @@ def test_startup_target():
     assert d.startup_target("") is None
 
 
+def test_login_expired_detected():
+    shot = ("Failed to authenticate: OAuth session expired and could not be refreshed Permission allow rule "
+            "(.claude\\settings.json): Write(jarvis/reports/**) is not matched by file permission checks")
+    p = d.parse_probe(shot)
+    assert p["status"] == "auth_expired" and d.auth_kind(shot) == "expired"
+    assert d.parse_probe("CALENDAR_OK 4")["status"] == "ok"
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

@@ -50,7 +50,6 @@
       "Bash(python3 jarvis/scripts/morning_data.py:*)",
       "Bash(python jarvis/scripts/morning_data.py:*)",
       "Bash(python jarvis/scripts/compliance_check.py:*)",
-      "Write(jarvis/reports/**)",
       "Edit(jarvis/reports/**)",
       "mcp__claude_ai_mirr__social_accounts_list",
       "mcp__claude_ai_mirr__post_list",
